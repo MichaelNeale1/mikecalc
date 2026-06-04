@@ -101,17 +101,18 @@
     <ol class="steps">
       <li>
         <div>
-          <p><b>Blood volume and the mean red cell pool.</b> Total blood volume from Nadler (or a weight-based mL/kg). The exchange is scaled by the mean red cell volume across the run — the average of the start and end haematocrit — which is what the device uses.</p>
+          <p><b>Blood volume and the mean red cell pool.</b> Total blood volume from Nadler (or a weight-based mL/kg). The exchange is scaled by the red cell volume at the geometric mean of the start and end haematocrit, which reproduces the device output most closely.</p>
           <div class="eq">$$\mathrm{TBV}_{\text{male}} = 0.3669\,h^{3} + 0.03219\,w + 0.6041,\quad
           \mathrm{TBV}_{\text{female}} = 0.3561\,h^{3} + 0.03308\,w + 0.1833$$
-          $$\mathrm{RCV}_{\text{mean}} = \mathrm{TBV}\cdot\frac{H_0 + H_e}{2}$$</div>
-          <div class="eqnote">h in metres, w in kg, TBV in litres.</div>
+          $$\mathrm{RCV}_{\text{mean}} = \mathrm{TBV}\cdot\sqrt{H_0\,H_e}$$</div>
+          <div class="eqnote">h, height (m); w, weight (kg); TBV in litres. H0, start (pre-procedure) Hct; He, target end Hct; Hf, exchange-fluid (donor) Hct.</div>
         </div>
       </li>
       <li>
         <div>
-          <p><b>Fraction of cells remaining.</b> Patient cells decay exponentially with the donor red cell volume relative to the mean red cell pool. Donor blood is HbS-free, so post-procedure %HbS equals FCR times the pre value.</p>
-          <div class="eq">$$\mathrm{FCR} = \exp\!\left(-\frac{V_{\mathrm{donorRBC}}}{\mathrm{RCV}_{\text{mean}}}\right),\qquad \%\mathrm{HbS}_{\text{post}} = \mathrm{FCR}\times\%\mathrm{HbS}_{\text{pre}}$$</div>
+          <p><b>Fraction of cells remaining (FCR).</b> FCR is the proportion of the patient's own HbS-containing red cells still present after the exchange. It falls exponentially with the donor red cell volume delivered relative to the mean red cell pool. Because donor blood is HbS-free, FCR also equals the ratio of post- to pre-procedure %HbS.</p>
+          <div class="eq">$$\mathrm{FCR} = \exp\!\left(-\frac{V_{\mathrm{donorRBC}}}{\mathrm{RCV}_{\text{mean}}}\right),
+          \qquad \%\mathrm{HbS}_{\text{post}} = \mathrm{FCR}\times\%\mathrm{HbS}_{\text{pre}}$$</div>
         </div>
       </li>
       <li>
@@ -129,7 +130,7 @@
     <div class="panel">
       <h2>Patient</h2>
       <div class="seg" id="sex">
-        <button data-v="female" class="on">Female</button>
+        <button data-v="female">Female</button>
         <button data-v="male">Male</button>
       </div>
       <div class="field"><label>Height <b><span id="htV">180</span> cm</b></label>
@@ -180,13 +181,15 @@
       </tr></thead><tbody></tbody></table>
 
       <p class="note"><b>Replaced: Exchange (validated against the device).</b> = mean red cell volume × ln(1/FCR) ÷ exchange-fluid Hct. The headline reproduces the Terumo app's number; donor RBC is the pure red cells it contains, and units divide the replaced volume by your unit volume. Levers to spend less blood: raise the target HbS (bigger FCR → smaller ln term) or lower the mean Hct (lower start or end). The tool flags the device's two refusal modes — the ~9800 mL cap, and raising Hct too fast for the chosen FCR. <span class="pill">TBV mL/kg matches a device basis</span> <span class="pill">κ from your data</span></p>
+
+      <p class="note"><b>Effective reinfusion Hct.</b> Shown in the derived panel, this is the haematocrit the machine must reinfuse at to move the patient from the start Hct (H0) to the target end Hct (He). The end Hct is a blend — the surviving fraction of blood (FCR) stays near H0, and the exchanged fraction (1 − FCR) is replaced by fluid at this effective Hct: He = Hf_eff·(1 − FCR) + H0·FCR, so Hf_eff = (He − H0·FCR)/(1 − FCR). To lower the Hct it sits below H0 (your units diluted with saline); to raise it, above H0. It is distinct from the exchange-fluid Hct you enter (the bag concentration, which scales the replaced volume): the effective reinfusion Hct does not change the replaced figure, it governs feasibility. It cannot exceed your exchange-fluid Hct, and the device caps it around the mid-40s%; beyond either limit the run is rejected as raising the Hct too rapidly.</p>
     </div>
   </div>
 </div>
 
 <script>
-const S = {sex:'male', ht:180, wt:80, hct:30, spre:30, ehct:30,
-           uhct:55, uvol:350, tbvkg:0, kappa:1.0, tgt:15};
+const S = {sex:'female', ht:160, wt:80, hct:35, spre:30, ehct:25,
+           uhct:45, uvol:350, tbvkg:0, kappa:1.0, tgt:15};
 
 function nadlerTBV(sex,hM,wKg){
   return sex==='male'
@@ -199,16 +202,17 @@ function model(post){
   const tbv=getTBV();
   const H0=S.hct/100, He=S.ehct/100, S0=S.spre, Hf=S.uhct/100;
   const fcr=post/S0;
-  const rcvMean=tbv*(H0+He)/2;
-  if(fcr>=1) return {tbv,rcvMean,fcr:1,donor:0,replaced:0,units:0,hfEff:He,overCap:false,unatt:false};
+  const rcvMean=tbv*Math.sqrt(H0*He);      // geometric mean red cell volume across the run
+  const cap=Math.min(Hf,0.46);             // max effective reinfusion Hct the device allows
+  if(fcr>=1) return {tbv,rcvMean,fcr:1,donor:0,replaced:0,units:0,hfEff:He,cap,overCap:false,unatt:false};
   const lnf=Math.log(1/fcr)/S.kappa;
   const donor=rcvMean*lnf;                 // donor red cell volume
   const replaced=donor/Hf;                 // Terumo "Replaced: exchange" (product volume at Hf)
   const units=replaced/S.uvol;
-  const hfEff=(He-H0*fcr)/(1-fcr);         // effective reinfusion Hct
+  const hfEff=(He-H0*fcr)/(1-fcr);         // effective reinfusion Hct needed to move toward He
   const overCap = replaced>9800;
-  const tooFast = hfEff>0.46;              // device refuses raising Hct beyond ~mid-40s%
-  return {tbv,rcvMean,fcr,donor,replaced,units,hfEff,overCap,unatt:(overCap||tooFast)};
+  const tooFast = hfEff>cap;               // raising Hct too rapidly for safety
+  return {tbv,rcvMean,fcr,donor,replaced,units,hfEff,cap,overCap,unatt:(overCap||tooFast)};
 }
 const fmt=(n,d=0)=>(isFinite(n)?n:0).toLocaleString('en-GB',{maximumFractionDigits:d,minimumFractionDigits:d});
 
@@ -219,13 +223,13 @@ function render(){
   const m = model(S.tgt);
   let status='attainable', cls='';
   if(m.overCap){ status='exceeds ~9800 mL cap'; cls='flag'; }
-  else if(m.hfEff>0.46){ status='raises Hct too fast'; cls='flag'; }
+  else if(m.hfEff>m.cap){ status='⚠ Hct rises too rapidly — unsafe'; cls='flag'; }
 
   document.getElementById('derived').innerHTML =
     `<div><span>Total blood volume</span><b>${fmt(m.tbv)} mL${S.tbvkg>0?' ('+S.tbvkg+'/kg)':''}</b></div>
      <div><span>Mean red cell volume</span><b>${fmt(m.rcvMean)} mL</b></div>
      <div><span>FCR</span><b>${m.fcr.toFixed(2)} (${fmt(m.fcr*100)}%)</b></div>
-     <div><span>Effective reinfusion Hct</span><b class="${m.hfEff>0.46?'flag':''}">${fmt(m.hfEff*100,1)} %</b></div>
+     <div><span>Effective reinfusion Hct</span><b class="${m.hfEff>m.cap?'flag':''}">${fmt(m.hfEff*100,1)} %</b></div>
      <div><span>Attainability</span><b class="${cls}">${status}</b></div>`;
 
   document.getElementById('readout').innerHTML =
@@ -260,6 +264,8 @@ function drawChart(){
   for(let i=0;i<=4;i++){const u=uMax*i/4,y=pyU(u);
     s+=`<line x1="${L}" y1="${y}" x2="${W-R}" y2="${y}" stroke="var(--line)" opacity=".5"/>`;
     s+=`<text x="${L-8}" y="${y+3}" fill="var(--faint)" font-size="11" font-family="var(--mono)" text-anchor="end">${fmt(u,1)}</text>`;}
+  for(let i=0;i<=4;i++){const mv=mMax*i/4,y=pyM(mv);
+    s+=`<text x="${W-R+8}" y="${y+3}" fill="var(--amber)" font-size="10" font-family="var(--mono)" text-anchor="start" opacity=".85">${fmt(mv,2)}</text>`;}
   let area=`M ${px(xMin)} ${H-B}`, line='';
   pts.forEach((p,i)=>{const X=px(p.x),Y=pyU(p.u);area+=` L ${X} ${Y}`;line+=(i?'L':'M')+` ${X} ${Y} `;});
   area+=` L ${px(xMax)} ${H-B} Z`;
@@ -272,7 +278,7 @@ function drawChart(){
   s+=`<circle cx="${tx}" cy="${ty}" r="5" fill="var(--bg)" stroke="var(--teal)" stroke-width="2.5"/>`;
   s+=`<text x="${tx}" y="${T+12}" fill="var(--ink)" font-size="11" font-family="var(--mono)" text-anchor="middle">${S.tgt}% → ${fmt(tu,1)}u</text>`;
   s+=`<text x="${L-8}" y="${T-4}" fill="var(--teal)" font-size="10" font-family="var(--mono)">UNITS</text>`;
-  s+=`<text x="${W-R+8}" y="${T-4}" fill="var(--amber)" font-size="10" font-family="var(--mono)" text-anchor="end">MARGINAL</text>`;
+  s+=`<text x="${W-R+8}" y="${T-4}" fill="var(--amber)" font-size="10" font-family="var(--mono)" text-anchor="end">MARGINAL u/%</text>`;
   s+=`<text x="${(L+W-R)/2}" y="${H-6}" fill="var(--faint)" font-size="11" font-family="var(--mono)" text-anchor="middle">post-procedure HbS %</text>`;
   document.getElementById('chart').innerHTML=s;
 }
@@ -290,9 +296,12 @@ function drawTable(){
 
 document.querySelectorAll('#sex button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('#sex button').forEach(x=>x.classList.remove('on'));b.classList.add('on');S.sex=b.dataset.v;render();});
-const bind=(id,key,label)=>{const el=document.getElementById(id);el.oninput=()=>{S[key]=parseFloat(el.value);const v=document.getElementById(label);if(v)v.textContent=el.value;render();};};
+const bind=(id,key,label)=>{const el=document.getElementById(id);el.value=S[key];const v0=document.getElementById(label);if(v0)v0.textContent=S[key];
+  el.oninput=()=>{S[key]=parseFloat(el.value);const v=document.getElementById(label);if(v)v.textContent=el.value;render();};};
 bind('ht','ht','htV');bind('wt','wt','wtV');bind('hct','hct','hctV');bind('spre','spre','spreV');bind('ehct','ehct','ehctV');bind('tgt','tgt','tgtV');
-['uhct','uvol','tbvkg','kappa'].forEach(id=>{document.getElementById(id).oninput=()=>{S[id]=parseFloat(document.getElementById(id).value)||0;render();};});
+['uhct','uvol','tbvkg','kappa'].forEach(id=>{const el=document.getElementById(id);el.value=S[id];
+  el.oninput=()=>{S[id]=parseFloat(el.value)||0;render();};});
+document.querySelectorAll('#sex button').forEach(b=>b.classList.toggle('on', b.dataset.v===S.sex));
 render();
 </script>
 </body>
