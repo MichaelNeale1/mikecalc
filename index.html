@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MikeCalc — RBCX Blood Minimisation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
+<style>
+  :root{
+    --bg:#0e1316; --panel:#151c21; --panel2:#1b242a; --line:#26333b;
+    --ink:#e4ecef; --muted:#8595a0; --faint:#5d6c76;
+    --teal:#3fd0bd; --teal-d:#2aa898; --amber:#f0b429; --red:#ef6f61;
+    --mono:'IBM Plex Mono',ui-monospace,monospace;
+    --sans:'IBM Plex Sans',system-ui,sans-serif;
+    --disp:'Fraunces',Georgia,serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.5;
+    background-image:radial-gradient(900px 500px at 88% -8%,rgba(63,208,189,.06),transparent 60%);
+    padding:28px 22px 60px;}
+  .wrap{max-width:1140px;margin:0 auto}
+  header{margin-bottom:22px}
+  .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--teal);margin-bottom:8px}
+  h1{font-family:var(--disp);font-weight:500;font-size:34px;line-height:1.08;letter-spacing:-.01em}
+  h1 em{font-style:italic;color:var(--amber)}
+  .sub{color:var(--muted);max-width:700px;margin-top:10px;font-size:14.5px}
+  .cite{font-size:11.5px;color:var(--faint);margin-top:14px;line-height:1.55;max-width:720px;padding-left:12px;border-left:2px solid var(--line)}
+  .cite i{font-style:italic;color:var(--muted)}
+  .cite a{color:var(--teal);text-decoration:none}
+  .method{margin-top:18px;margin-bottom:4px}
+  .steps{list-style:none;display:grid;gap:18px}
+  .steps li{counter-increment:step;display:grid;grid-template-columns:30px 1fr;gap:14px;align-items:start}
+  .steps li::before{content:counter(step);counter-reset:none;font-family:var(--mono);font-size:12.5px;color:#04201d;background:var(--teal);width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;margin-top:1px}
+  .steps{counter-reset:step}
+  .steps p{font-size:13.5px;color:var(--muted);margin-bottom:6px}
+  .steps p b{color:var(--ink)}
+  .eq{color:var(--ink);overflow-x:auto;overflow-y:hidden;padding:2px 0}
+  .katex-display{margin:8px 0!important}
+  .katex{font-size:1.04em}
+  .eqnote{font-size:11.5px;color:var(--faint);font-family:var(--mono);margin-top:4px}
+  .grid{display:grid;grid-template-columns:320px 1fr;gap:18px;margin-top:24px}
+  @media(max-width:880px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .panel h2{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint);margin:0 0 14px;font-weight:500}
+  .panel h2:not(:first-child){margin-top:20px}
+  .field{margin-bottom:12px}
+  .field label{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-bottom:5px}
+  .field label b{font-family:var(--mono);color:var(--ink);font-weight:500}
+  input[type=range]{width:100%;height:4px;-webkit-appearance:none;appearance:none;background:var(--line);border-radius:3px;outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--teal);cursor:pointer;border:2px solid var(--bg);box-shadow:0 0 0 1px var(--teal-d)}
+  input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--teal);cursor:pointer;border:2px solid var(--bg)}
+  .seg{display:flex;gap:6px;margin-bottom:13px}
+  .seg button{flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--muted);padding:8px;border-radius:8px;font-family:var(--mono);font-size:12px;cursor:pointer;transition:.15s}
+  .seg button.on{background:var(--teal);color:#04201d;border-color:var(--teal);font-weight:600}
+  .num{display:flex;align-items:center;gap:6px}
+  .num input{width:62px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);font-family:var(--mono);font-size:13px;padding:5px 7px;border-radius:6px;text-align:right}
+  .num span{font-size:12px;color:var(--faint)}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .derived{margin-top:8px;padding-top:14px;border-top:1px dashed var(--line);font-family:var(--mono);font-size:12px;color:var(--muted)}
+  .derived div{display:flex;justify-content:space-between;margin-bottom:6px}
+  .derived b{color:var(--teal)}
+  .derived .flag{color:var(--amber)}
+  .readout{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+  .stat{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:13px 15px}
+  .stat .lab{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin-bottom:7px}
+  .stat .val{font-family:var(--mono);font-size:25px;font-weight:500;color:var(--ink);line-height:1}
+  .stat .val small{font-size:13px;color:var(--muted);font-weight:400}
+  .stat.hi{border-color:var(--teal-d);background:linear-gradient(160deg,rgba(63,208,189,.10),var(--panel2))}
+  .chartwrap{position:relative}
+  svg{width:100%;display:block}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:10px}
+  .legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:6px;border-radius:2px}
+  table{width:100%;border-collapse:collapse;margin-top:18px;font-family:var(--mono);font-size:12.5px}
+  th,td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--line)}
+  th{color:var(--faint);font-weight:500;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase}
+  td:first-child,th:first-child{text-align:left}
+  tr.cur td{background:rgba(63,208,189,.08)}
+  .note{font-size:12.5px;color:var(--faint);margin-top:16px;line-height:1.6}
+  .note b{color:var(--muted)}
+  .pill{display:inline-block;font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin-left:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">Red Cell Exchange · FCR Washout Model</div>
+    <h1>Mike<em>Calc</em></h1>
+    <p class="sub">A calculator for safely minimising blood use in exchange transfusion for sickle cell disease. Based on the fraction-of-cells-remaining algorithm.</p>
+    <p class="cite">Adapted from: Quirolo K, Bertolone S, Hassell K, Howard T, King KE, Rhodes DK, Bill J. The evaluation of a new apheresis device for automated red blood cell exchange procedures in patients with sickle cell disease. <i>Transfusion</i>. 2015;55(4):775–781. <a href="https://doi.org/10.1111/trf.12891" target="_blank" rel="noopener">doi:10.1111/trf.12891</a>.</p>
+  </header>
+
+  <section class="panel method">
+    <h2>Method</h2>
+    <ol class="steps">
+      <li>
+        <div>
+          <p><b>Blood volume (Nadler) and the red cell pool.</b> Total blood volume is estimated from sex, height and weight; multiplying by haematocrit gives the circulating red cell volume — the patient's own pool that the exchange has to wash out.</p>
+          <div class="eq">$$\mathrm{TBV}_{\text{male}} = 0.3669\,h^{3} + 0.03219\,w + 0.6041$$
+          $$\mathrm{TBV}_{\text{female}} = 0.3561\,h^{3} + 0.03308\,w + 0.1833$$
+          $$\mathrm{RCV} = \mathrm{TBV}\times \mathrm{Hct}$$</div>
+          <div class="eqnote">h in metres, w in kg, TBV in litres.</div>
+        </div>
+      </li>
+      <li>
+        <div>
+          <p><b>Fraction of cells remaining.</b> In a well-mixed isovolemic exchange the patient's own HbS-containing cells decay exponentially as HbS-free donor cells replace them. Because donor blood carries no HbS, the post-procedure %HbS is just the pre-procedure value scaled by the surviving fraction.</p>
+          <div class="eq">$$\mathrm{FCR} = \exp\!\left(-\frac{V_{\mathrm{donorRBC}}}{\mathrm{RCV}}\right)
+          \qquad \%\mathrm{HbS}_{\text{post}} = \mathrm{FCR}\times\%\mathrm{HbS}_{\text{pre}}$$</div>
+        </div>
+      </li>
+      <li>
+        <div>
+          <p><b>Invert for the donor blood needed.</b> Solving for the quantity of interest — the donor red cell volume required to reach a target HbS. The logarithm is the source of diminishing returns: each further halving of HbS costs the same fixed slug of blood but buys fewer percentage points.</p>
+          <div class="eq">$$V_{\mathrm{donorRBC}} = \mathrm{RCV}\,\ln\!\left(\frac{S_{\text{pre}}}{S_{\text{target}}}\right)$$</div>
+        </div>
+      </li>
+      <li>
+        <div>
+          <p><b>The end-Hct coupling.</b> When the desired end haematocrit differs from the starting value, the exchange-fluid haematocrit is no longer a free choice — it is pinned by the end-Hct target. In the isovolemic case ($H_e = H_0$) this collapses to $H_f = H_0$ and step 3 applies directly.</p>
+          <div class="eq">$$H_e = H_f\,(1-\mathrm{FCR}) + H_0\,\mathrm{FCR}
+          \qquad\Longrightarrow\qquad
+          H_f = \frac{H_e - H_0\,\mathrm{FCR}}{1-\mathrm{FCR}}$$</div>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <div class="grid">
+    <!-- INPUTS -->
+    <div class="panel">
+      <h2>Patient</h2>
+      <div class="seg" id="sex">
+        <button data-v="female" class="on">Female</button>
+        <button data-v="male">Male</button>
+      </div>
+      <div class="field"><label>Height <b><span id="htV">165</span> cm</b></label>
+        <input type="range" id="ht" min="120" max="200" value="165" step="1"></div>
+      <div class="field"><label>Weight <b><span id="wtV">70</span> kg</b></label>
+        <input type="range" id="wt" min="15" max="150" value="70" step="1"></div>
+      <div class="field"><label>Pre-procedure Hct (H0) <b><span id="hctV">28</span> %</b></label>
+        <input type="range" id="hct" min="15" max="45" value="28" step="0.5"></div>
+      <div class="field"><label>Pre-procedure HbS (S0) <b><span id="spreV">85</span> %</b></label>
+        <input type="range" id="spre" min="30" max="100" value="85" step="1"></div>
+      <div class="field"><label>Target end Hct (He) <b><span id="ehctV">28</span> %</b></label>
+        <input type="range" id="ehct" min="18" max="40" value="28" step="0.5"></div>
+
+      <h2>Replacement & Circuit</h2>
+      <div class="row2">
+        <div class="field"><label>Unit volume</label>
+          <div class="num"><input type="number" id="uvol" value="280" step="5"><span>mL</span></div></div>
+        <div class="field"><label>Unit Hct</label>
+          <div class="num"><input type="number" id="uhct" value="60" step="1"><span>%</span></div></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Warmer/prime vol</label>
+          <div class="num"><input type="number" id="warmer" value="50" step="5" min="0" max="100"><span>mL</span></div></div>
+        <div class="field"><label>Efficiency κ</label>
+          <div class="num"><input type="number" id="kappa" value="1.00" step="0.01"><span>×</span></div></div>
+      </div>
+      <div class="seg" id="prime" style="margin-top:2px">
+        <button data-v="blood" class="on">Blood prime</button>
+        <button data-v="saline">Saline prime</button>
+      </div>
+
+      <div class="derived" id="derived"></div>
+    </div>
+
+    <!-- OUTPUTS -->
+    <div class="panel">
+      <div class="field" style="margin-bottom:18px">
+        <label>Target HbS <b><span id="tgtV">20</span> %</b></label>
+        <input type="range" id="tgt" min="8" max="60" value="20" step="1">
+      </div>
+
+      <div class="readout" id="readout"></div>
+
+      <div class="chartwrap"><svg id="chart" viewBox="0 0 700 340" preserveAspectRatio="xMidYMid meet"></svg></div>
+      <div class="legend">
+        <span><i style="background:var(--teal)"></i>Donor units (total)</span>
+        <span><i style="background:var(--amber)"></i>Marginal cost (units per 1% HbS)</span>
+      </div>
+
+      <table id="tbl"><thead><tr>
+        <th>Target HbS</th><th>FCR</th><th>Req. Hf</th><th>Donor RBC</th><th>Units</th>
+      </tr></thead><tbody></tbody></table>
+
+      <p class="note"><b>Two curves.</b> Teal is the total donor units to reach each HbS%. Amber is its slope — the units it costs to clear one more percentage point at that HbS%. Cost ∝ 1/HbS, so amber is flat on the right and climbs steeply on the left: a single point near 15% costs roughly 3× what it does near 50%, which is why relaxing a low target is disproportionately blood-sparing. <span class="pill">κ from your data</span> κ = ln(S_pre/S_post)·TBV / Q_delivered.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const S = {sex:'female', ht:165, wt:70, hct:28, spre:85, ehct:28,
+           uvol:280, uhct:60, warmer:50, kappa:1.0, prime:'blood', tgt:20};
+
+function nadlerTBV(sex,hM,wKg){
+  return sex==='male'
+    ? 0.3669*hM**3 + 0.03219*wKg + 0.6041
+    : 0.3561*hM**3 + 0.03308*wKg + 0.1833;
+}
+function model(post){
+  const tbv = nadlerTBV(S.sex,S.ht/100,S.wt)*1000;
+  const H0=S.hct/100, He=S.ehct/100, S0=S.spre;
+  const rcv = tbv*H0, fcr = post/S0;
+  if(fcr>=1) return {tbv,rcv,fcr:1,Q:0,hf:He,donor:0,units:0,fluid:0};
+  const Q  = (-tbv*Math.log(fcr))/S.kappa;
+  let hf   = (He - H0*fcr)/(1-fcr);
+  hf = Math.max(0, Math.min(0.85, hf));
+  const primeRBC = S.prime==='blood' ? S.warmer*hf : 0;
+  const donor = hf*Q + primeRBC;
+  const units = donor/(S.uvol*(S.uhct/100));
+  return {tbv,rcv,fcr,Q,hf,donor,units,fluid:Q+S.warmer};
+}
+const fmt=(n,d=0)=>(isFinite(n)?n:0).toLocaleString('en-GB',{maximumFractionDigits:d,minimumFractionDigits:d});
+
+function render(){
+  document.getElementById('tgt').max = Math.max(9, Math.floor(S.spre-1));
+  if(S.tgt>=S.spre){ S.tgt=Math.floor(S.spre-1); document.getElementById('tgt').value=S.tgt; document.getElementById('tgtV').textContent=S.tgt; }
+
+  const m = model(S.tgt);
+  const ecvPct = (S.warmer+185)/m.tbv*100;
+
+  document.getElementById('derived').innerHTML =
+    `<div><span>Total blood volume</span><b>${fmt(m.tbv)} mL</b></div>
+     <div><span>Red cell volume (RCV)</span><b>${fmt(m.rcv)} mL</b></div>
+     <div><span>Vol processed (Q)</span><b>${fmt(m.Q)} mL</b></div>
+     <div><span>Required exch-fluid Hct (Hf)</span><b>${fmt(m.hf*100,1)} %</b></div>
+     <div><span>Circuit ECV ≈ ${fmt(ecvPct,1)}% TBV</span><b class="${ecvPct>15?'flag':''}">${ecvPct>15?'blood prime':'saline ok'}</b></div>`;
+
+  document.getElementById('readout').innerHTML =
+    `<div class="stat hi"><div class="lab">Donor units</div><div class="val">${fmt(m.units,1)}<small> u</small></div></div>
+     <div class="stat"><div class="lab">Req. exch-fluid Hct</div><div class="val">${fmt(m.hf*100,0)}<small> %</small></div></div>
+     <div class="stat"><div class="lab">Donor RBC vol</div><div class="val">${fmt(m.donor)}<small> mL</small></div></div>`;
+
+  drawChart(); drawTable();
+}
+
+function drawChart(){
+  const W=700,H=340,L=52,R=52,T=18,B=42;
+  const xMin=8, xMax=Math.min(60,Math.floor(S.spre-1));
+  const pts=[]; let uMax=0,mMax=0;
+  for(let x=xMin;x<=xMax;x+=0.5){
+    const u=model(x).units, u2=model(Math.min(xMax,x+0.5)).units;
+    const marg=Math.abs(u-u2)/0.5;
+    pts.push({x,u,marg}); if(u>uMax)uMax=u; if(marg>mMax)mMax=marg;
+  }
+  uMax=Math.max(uMax,1)*1.08; mMax=Math.max(mMax,0.01)*1.15;
+  const px=x=>L+(x-xMin)/(xMax-xMin)*(W-L-R);
+  const pyU=u=>H-B-(u/uMax)*(H-T-B);
+  const pyM=v=>H-B-(v/mMax)*(H-T-B);
+
+  let s=`<defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="var(--teal)" stop-opacity=".22"/>
+    <stop offset="1" stop-color="var(--teal)" stop-opacity="0"/></linearGradient></defs>`;
+  for(let gx=10;gx<=xMax;gx+=10){
+    s+=`<line x1="${px(gx)}" y1="${T}" x2="${px(gx)}" y2="${H-B}" stroke="var(--line)"/>`;
+    s+=`<text x="${px(gx)}" y="${H-B+18}" fill="var(--faint)" font-size="11" font-family="var(--mono)" text-anchor="middle">${gx}%</text>`;
+  }
+  for(let i=0;i<=4;i++){const u=uMax*i/4,y=pyU(u);
+    s+=`<line x1="${L}" y1="${y}" x2="${W-R}" y2="${y}" stroke="var(--line)" opacity=".5"/>`;
+    s+=`<text x="${L-8}" y="${y+3}" fill="var(--faint)" font-size="11" font-family="var(--mono)" text-anchor="end">${fmt(u,1)}</text>`;}
+  let area=`M ${px(xMin)} ${H-B}`, line='';
+  pts.forEach((p,i)=>{const X=px(p.x),Y=pyU(p.u);area+=` L ${X} ${Y}`;line+=(i?'L':'M')+` ${X} ${Y} `;});
+  area+=` L ${px(xMax)} ${H-B} Z`;
+  s+=`<path d="${area}" fill="url(#fill)"/>`;
+  s+=`<path d="${line}" fill="none" stroke="var(--teal)" stroke-width="2.5"/>`;
+  let ml='';pts.forEach((p,i)=>{ml+=(i?'L':'M')+` ${px(p.x)} ${pyM(p.marg)} `;});
+  s+=`<path d="${ml}" fill="none" stroke="var(--amber)" stroke-width="1.6" stroke-dasharray="5 4" opacity=".9"/>`;
+  const tx=px(S.tgt), tu=model(S.tgt).units, ty=pyU(tu);
+  s+=`<line x1="${tx}" y1="${T}" x2="${tx}" y2="${H-B}" stroke="var(--ink)" stroke-dasharray="2 3" opacity=".6"/>`;
+  s+=`<circle cx="${tx}" cy="${ty}" r="5" fill="var(--bg)" stroke="var(--teal)" stroke-width="2.5"/>`;
+  s+=`<text x="${tx}" y="${T+12}" fill="var(--ink)" font-size="11" font-family="var(--mono)" text-anchor="middle">${S.tgt}% → ${fmt(tu,1)}u</text>`;
+  s+=`<text x="${L-8}" y="${T-4}" fill="var(--teal)" font-size="10" font-family="var(--mono)">UNITS</text>`;
+  s+=`<text x="${W-R+8}" y="${T-4}" fill="var(--amber)" font-size="10" font-family="var(--mono)" text-anchor="end">MARGINAL</text>`;
+  s+=`<text x="${(L+W-R)/2}" y="${H-6}" fill="var(--faint)" font-size="11" font-family="var(--mono)" text-anchor="middle">post-procedure HbS %</text>`;
+  document.getElementById('chart').innerHTML=s;
+}
+
+function drawTable(){
+  const cur=Math.round(S.tgt);
+  const set=[...new Set([15,20,25,30,40,50,cur])].sort((a,b)=>a-b).filter(t=>t<S.spre && t>=5);
+  let h='';
+  set.forEach(t=>{
+    const m=model(t), isCur=(t===cur);
+    h+=`<tr class="${isCur?'cur':''}"><td>&lt;${t}%</td><td>${m.fcr.toFixed(2)}</td><td>${fmt(m.hf*100,0)}%</td><td>${fmt(m.donor)} mL</td><td>${fmt(m.units,1)}</td></tr>`;
+  });
+  document.querySelector('#tbl tbody').innerHTML=h;
+}
+
+document.querySelectorAll('#sex button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#sex button').forEach(x=>x.classList.remove('on'));b.classList.add('on');S.sex=b.dataset.v;render();});
+document.querySelectorAll('#prime button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#prime button').forEach(x=>x.classList.remove('on'));b.classList.add('on');S.prime=b.dataset.v;render();});
+const bind=(id,key,label)=>{const el=document.getElementById(id);el.oninput=()=>{S[key]=parseFloat(el.value);const v=document.getElementById(label);if(v)v.textContent=el.value;render();};};
+bind('ht','ht','htV');bind('wt','wt','wtV');bind('hct','hct','hctV');bind('spre','spre','spreV');
+bind('ehct','ehct','ehctV');bind('tgt','tgt','tgtV');
+['uvol','uhct','warmer','kappa'].forEach(id=>{document.getElementById(id).oninput=()=>{S[id]=parseFloat(document.getElementById(id).value)||0;render();};});
+render();
+</script>
+</body>
+</html>
